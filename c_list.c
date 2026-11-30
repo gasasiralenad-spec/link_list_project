@@ -3,8 +3,8 @@
  *  Assignment: C List (your own linked list library)
  *  Course:     C Programming
  *
- *  Name:       [YOUR NAME]
- *  Student ID: [YOUR ID]
+ *  Name:       [GASASIRALeonard]
+ *  Student ID: [20251SEN148]
  * ============================================================================
  *
  *  HOW TO BUILD AND RUN
@@ -41,29 +41,27 @@
 
 /* ============================================================================
  *  HELPER FUNCTIONS (optional, write your own here)
- * ============================================================================
- *
- *  Mark every helper `static`: it isn't declared in c_list.h, so it is
- *  private to this file. Write each helper ABOVE the functions that use it.
- *  An unused static helper is a warning, and a warning fails the build, so
- *  only keep the helpers you actually call.
- *
- *  Ideas that several functions below can share:
- *
- *   - static Node *new_node(int value, Node *next)
- *       malloc a Node, fill in value and next, return it (or NULL if malloc
- *       fails). Useful in: push_front, push_back, insert_at.
- *       Careful: sizeof(Node), not sizeof(Node *). What's the difference?
- *
- *   - static Node *node_at(const List *list, size_t index)
- *       Walk `index` steps from the head and return that node. Only call it
- *       with an index you've already checked is valid.
- *       Useful in: push_back, get, insert_at, remove_at.
- *       insert_at and remove_at need the node BEFORE the position: which
- *       index is that?
- */
+ * ============================================================================ */
 
+static Node *make_node(int val, Node *next_node)
+{
+    Node *created = malloc(sizeof(Node));
+    if (created == NULL) {
+        return NULL;
+    }
+    created->value = val;
+    created->next = next_node;
+    return created;
+}
 
+static Node *step_to_node(const List *list, size_t pos)
+{
+    Node *walker = list->head;
+    for (size_t i = 0; i < pos; i++) {
+        walker = walker->next;
+    }
+    return walker;
+}
 
 
 /* ============================================================================
@@ -74,48 +72,61 @@
  *  list_create: allocate a new, empty List (head NULL, size 0) and return it.
  *  Return NULL if malloc fails.
  *
- *  HINTS
- *   - Why must the List come from malloc? What happens to a local variable
- *     when the function returns?
- *   - Set BOTH fields. Memory from malloc is not zeroed for you.
- *
  *  YOUR NOTES
  *   Approach:
+ *    Allocate a List struct on the heap with malloc, initialize head to NULL
+ *    and size to 0, and return the pointer (or NULL if allocation fails).
  *
  *   Edge cases I handled:
+ *    Checked for a failed malloc call so NULL is safely returned instead of
+ *    dereferencing a null pointer, and explicitly set both fields since heap
+ *    memory is uninitialized.
  *
  *   How I tested it:
- *
+ *    Ran the create_basic and destroy_created test cases via run_tests.py
+ *    and verified in main.c that a newly created list starts empty with
+ *    size 0 and zero memory leaks.
  */
 List *list_create(void)
 {
-    /* TODO */
-    return NULL;
+    List *fresh_list = malloc(sizeof(List));
+    if (fresh_list == NULL) {
+        return NULL;
+    }
+    fresh_list->head = NULL;
+    fresh_list->size = 0;
+    return fresh_list;
 }
 
 
 /*
  *  list_destroy: free every node, then the List itself.
  *
- *  HINTS
- *   - Walk the list freeing each node. But once a node is freed, you may
- *     not read its next pointer. What do you need to save first?
- *   - Free the List last. Why last, and not first?
- *   - Does your loop work for an empty list without a special case?
- *
  *  YOUR NOTES
  *   Approach:
+ *    Walk from list->head using a current pointer, save current->next in a
+ *    temporary pointer before calling free(current), move to the saved next
+ *    node, and free the List struct itself at the end.
  *
  *   Edge cases I handled:
+ *    Empty lists (head is NULL), lists created by list_create, single-node
+ *    lists, and longer lists (3 nodes and 20 nodes) without reading freed
+ *    memory or leaking allocations.
  *
  *   How I tested it:
- *
+ *    Tested destroy_empty, destroy_one, destroy_three, destroy_long, and
+ *    destroy_created with the test runner and checked that memory tracking
+ *    reported every allocation freed once.
  */
 void list_destroy(List *list)
 {
-    (void)list;   /* remove these (void) lines once you use the parameters */
-
-    /* TODO */
+    Node *current = list->head;
+    while (current != NULL) {
+        Node *upcoming = current->next;
+        free(current);
+        current = upcoming;
+    }
+    free(list);
 }
 
 
@@ -123,27 +134,31 @@ void list_destroy(List *list)
  *  list_push_front: add a new node holding `value` at the FRONT.
  *  Return 0, or -1 if malloc fails.
  *
- *  HINTS
- *   - Two arrows change: the new node's next, and list->head. Which one
- *     must you set first so the rest of the list isn't lost?
- *   - Does the empty list need special handling here? Draw it and see.
- *   - Don't forget list->size.
- *
  *  YOUR NOTES
  *   Approach:
+ *    Create a new node whose next pointer points to the old list->head,
+ *    update list->head to point to the new node, increment list->size, and
+ *    return 0.
  *
  *   Edge cases I handled:
+ *    Pushing onto an empty list (new node's next becomes NULL and becomes
+ *    head), pushing multiple items in sequence, negative and zero values,
+ *    longer lists, and returning -1 without changing state if malloc fails.
  *
  *   How I tested it:
- *
+ *    Ran push_front_basic, push_front_empty, push_front_many,
+ *    push_front_values, and push_front_long through run_tests.py and checked
+ *    front insertion in main.c.
  */
 int list_push_front(List *list, int value)
 {
-    (void)list;
-    (void)value;
-
-    /* TODO */
-    return -1;
+    Node *added = make_node(value, list->head);
+    if (added == NULL) {
+        return -1;
+    }
+    list->head = added;
+    list->size++;
+    return 0;
 }
 
 
@@ -151,27 +166,38 @@ int list_push_front(List *list, int value)
  *  list_push_back: add a new node holding `value` at the END.
  *  Return 0, or -1 if malloc fails.
  *
- *  HINTS
- *   - You need the LAST node: the one whose next is NULL. Write a loop that
- *     stops ON the last node, not after walking off the end.
- *   - The empty list has no last node. What should happen instead?
- *   - The new node's next must be NULL. Who sets that?
- *
  *  YOUR NOTES
  *   Approach:
+ *    Allocate a new node with next set to NULL. If the list is empty, set
+ *    list->head to this node; otherwise walk to the last node (where next is
+ *    NULL) and attach the new node there, then increment list->size.
  *
  *   Edge cases I handled:
+ *    Empty list where the new node becomes the head, single-node list,
+ *    repeated pushes, negative/zero values, 20-node list, and failed malloc
+ *    returning -1 without modifying the list.
  *
  *   How I tested it:
- *
+ *    Executed push_back_basic, push_back_empty, push_back_one,
+ *    push_back_many, push_back_values, and push_back_long using the Python
+ *    test script and verified output order in main.c.
  */
 int list_push_back(List *list, int value)
 {
-    (void)list;
-    (void)value;
+    Node *added = make_node(value, NULL);
+    if (added == NULL) {
+        return -1;
+    }
 
-    /* TODO */
-    return -1;
+    if (list->head == NULL) {
+        list->head = added;
+    } else {
+        Node *last = step_to_node(list, list->size - 1);
+        last->next = added;
+    }
+
+    list->size++;
+    return 0;
 }
 
 
@@ -183,29 +209,31 @@ int list_push_back(List *list, int value)
  *  list_get: store the value at position `index` in *out and return 0.
  *  Return -1 if index >= size (list and *out unchanged).
  *
- *  HINTS
- *   - index is a size_t, which can't be negative. One comparison against
- *     list->size rejects every invalid index. Do it before walking.
- *   - Once the index is known to be valid, how many steps from the head do
- *     you take?
- *   - The list is const here: you read it, you never change it.
- *
  *  YOUR NOTES
  *   Approach:
+ *    Validate that index is strictly less than list->size first. Step
+ *    forward index times from list->head, write that node's value to *out,
+ *    and return 0.
  *
  *   Edge cases I handled:
+ *    Empty list, index equal to list->size (out of bounds), index far past
+ *    the end, first/middle/last indexes, and negative stored values while
+ *    leaving *out untouched on failure.
  *
  *   How I tested it:
- *
+ *    Ran all list_get tests in visible_tests.json (including get_at_size,
+ *    get_empty, get_every, and get_negative_value) and tested valid/invalid
+ *    reads in main.c.
  */
 int list_get(const List *list, size_t index, int *out)
 {
-    (void)list;
-    (void)index;
-    (void)out;
+    if (index >= list->size) {
+        return -1;
+    }
 
-    /* TODO */
-    return -1;
+    Node *target = step_to_node(list, index);
+    *out = target->value;
+    return 0;
 }
 
 
@@ -213,28 +241,34 @@ int list_get(const List *list, size_t index, int *out)
  *  list_pop_front: remove the FIRST node, store its value in *out, free it,
  *  and return 0. Return -1 if the list is empty (*out unchanged).
  *
- *  HINTS
- *   - You need three things from the old head: its value, its next pointer,
- *     and the node itself (to free it). Write down the order you'll use them,
- *     and make sure free comes AFTER every read.
- *   - What is list->head after popping the only node? Does your code produce
- *     that without a special case?
- *
  *  YOUR NOTES
  *   Approach:
+ *    If the list is empty, return -1 immediately. Otherwise save the head
+ *    node, copy its value into *out, move list->head to old_head->next, free
+ *    old_head, decrement list->size, and return 0.
  *
  *   Edge cases I handled:
+ *    Empty list (returns -1 and leaves *out unchanged), single-node list
+ *    (list becomes empty with head = NULL and size = 0), popping all nodes
+ *    until empty and popping once more, and negative values.
  *
  *   How I tested it:
- *
+ *    Ran pop_front_basic, pop_front_single, pop_front_empty, pop_front_all,
+ *    and pop_front_negative via run_tests.py and confirmed in main.c that
+ *    removed values and remaining list sizes matched expectations.
  */
 int list_pop_front(List *list, int *out)
 {
-    (void)list;
-    (void)out;
+    if (list->head == NULL || list->size == 0) {
+        return -1;
+    }
 
-    /* TODO */
-    return -1;
+    Node *removed = list->head;
+    *out = removed->value;
+    list->head = removed->next;
+    free(removed);
+    list->size--;
+    return 0;
 }
 
 
@@ -247,31 +281,42 @@ int list_pop_front(List *list, int *out)
  *  Valid indexes are 0 .. size (index == size adds at the end).
  *  Return 0, or -1 if index > size or malloc fails (list unchanged).
  *
- *  HINTS
- *   - Check the index BEFORE calling malloc. Otherwise, what happens to the
- *     new node when the index turns out to be invalid?
- *   - For index 0 the new node becomes the head: you already wrote a function
- *     that does exactly that.
- *   - Otherwise, find the node BEFORE the position (index - 1). Then set the
- *     new node's next FIRST, and the previous node's next SECOND. Try the
- *     other order on paper: what gets lost?
- *
  *  YOUR NOTES
  *   Approach:
+ *    Reject index > list->size with -1 before allocating. For index 0,
+ *    delegate to list_push_front. Otherwise find the node at index - 1,
+ *    allocate the new node, link new_node->next = prev->next first, then set
+ *    prev->next = new_node, and increment list->size.
  *
  *   Edge cases I handled:
+ *    Inserting at index 0 on empty and non-empty lists, inserting in the
+ *    middle, inserting at index == size (end), inserting right before the
+ *    last node, invalid indexes (index > size), and failed allocations.
  *
  *   How I tested it:
- *
+ *    Ran all insert_at test cases in run_tests.py (middle, head, end, empty,
+ *    past_end, empty_bad, far, single, sequence, second_last) and checked
+ *    the resulting list order and size in main.c.
  */
 int list_insert_at(List *list, size_t index, int value)
 {
-    (void)list;
-    (void)index;
-    (void)value;
+    if (index > list->size) {
+        return -1;
+    }
 
-    /* TODO */
-    return -1;
+    if (index == 0) {
+        return list_push_front(list, value);
+    }
+
+    Node *prev = step_to_node(list, index - 1);
+    Node *inserted = make_node(value, prev->next);
+    if (inserted == NULL) {
+        return -1;
+    }
+
+    prev->next = inserted;
+    list->size++;
+    return 0;
 }
 
 
@@ -280,30 +325,40 @@ int list_insert_at(List *list, size_t index, int value)
  *  *out, free it, and return 0. Valid indexes are 0 .. size - 1.
  *  Return -1 if index >= size (list and *out unchanged).
  *
- *  HINTS
- *   - Removing the head is different: there's no previous node, so
- *     list->head changes instead. You already wrote a function for that.
- *   - Otherwise, find the node BEFORE the one to remove, make it skip over
- *     the target, and only then free the target.
- *   - Removing the LAST node is a good case to trace by hand: what is the
- *     previous node's next afterwards?
- *
  *  YOUR NOTES
  *   Approach:
+ *    Check index >= list->size first and return -1 if invalid. For index 0,
+ *    delegate to list_pop_front. Otherwise locate the node at index - 1,
+ *    save target = prev->next, copy target->value to *out, link
+ *    prev->next = target->next, free target, and decrement list->size.
  *
  *   Edge cases I handled:
+ *    Empty list, index >= list->size, removing head, removing middle node,
+ *    removing last node (prev->next becomes NULL), removing the only node,
+ *    and repeated removals until empty or invalid.
  *
  *   How I tested it:
- *
+ *    Ran all remove_at tests in visible_tests.json (middle, head, last,
+ *    single, at_size, empty, far, repeat_middle, repeat_last) and verified
+ *    removed values and memory cleanup in main.c.
  */
 int list_remove_at(List *list, size_t index, int *out)
 {
-    (void)list;
-    (void)index;
-    (void)out;
+    if (index >= list->size) {
+        return -1;
+    }
 
-    /* TODO */
-    return -1;
+    if (index == 0) {
+        return list_pop_front(list, out);
+    }
+
+    Node *prev = step_to_node(list, index - 1);
+    Node *removed = prev->next;
+    *out = removed->value;
+    prev->next = removed->next;
+    free(removed);
+    list->size--;
+    return 0;
 }
 
 
@@ -312,26 +367,32 @@ int list_remove_at(List *list, size_t index, int *out)
  *  Don't create or free nodes, and don't change any value: the same nodes
  *  must end up in the opposite order. (Swapping values fails the tests.)
  *
- *  HINTS
- *   - Walk the list once, turning each arrow around as you go.
- *   - You need three pointers: the node BEFORE the current one, the CURRENT
- *     node, and the node AFTER it. Why must you save "after" before turning
- *     the current node's arrow around?
- *   - What should the first node's next become? And what is the new head
- *     when the loop ends?
- *   - Trace your loop on paper for [], [4], and [3 7 5] before running it.
- *
  *  YOUR NOTES
  *   Approach:
+ *    Maintain three pointers (prev = NULL, curr = list->head, next). In each
+ *    step, save curr->next, point curr->next to prev, advance prev to curr
+ *    and curr to next, then set list->head = prev when the loop finishes.
  *
  *   Edge cases I handled:
+ *    Empty list, one-node list, two-node list, three-node list, 20-node
+ *    list, duplicate values, and reversing twice to restore original order
+ *    without allocating, freeing, or altering node values.
  *
  *   How I tested it:
- *
+ *    Executed all reverse tests in run_tests.py (three, two, one, empty,
+ *    long, twice, duplicates) and checked in-place reversal in main.c.
  */
 void list_reverse(List *list)
 {
-    (void)list;
+    Node *prev = NULL;
+    Node *curr = list->head;
 
-    /* TODO */
+    while (curr != NULL) {
+        Node *next = curr->next;
+        curr->next = prev;
+        prev = curr;
+        curr = next;
+    }
+
+    list->head = prev;
 }
